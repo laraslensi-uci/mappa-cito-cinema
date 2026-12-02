@@ -78,6 +78,37 @@
     padding-bottom:6px;
   }
   .section{margin-bottom:26px;}
+  /* ricerca film */
+  .search-wrap{position:relative;}
+  #filmSearch{width:100%;padding:9px 32px 9px 11px;border:1px solid var(--rule);background:var(--parchment);
+    font:15px 'Source Serif 4',serif;color:var(--ink);border-radius:2px;}
+  #filmSearch:focus{outline:2px solid var(--prima);outline-offset:-1px;}
+  #searchClear{position:absolute;right:4px;top:4px;width:28px;height:28px;border:0;background:transparent;
+    font-size:18px;color:var(--ink-soft);cursor:pointer;display:none;}
+  #suggest{list-style:none;margin:2px 0 0;padding:0;border:1px solid var(--rule);background:var(--parchment);
+    max-height:240px;overflow-y:auto;display:none;box-shadow:var(--paper-shadow);}
+  #suggest li{padding:7px 10px;cursor:pointer;border-bottom:1px dotted var(--rule);font-size:14px;line-height:1.3;}
+  #suggest li:last-child{border-bottom:0;}
+  #suggest li.act,#suggest li:hover{background:var(--riedizione-soft);}
+  #suggest .ro{display:block;font-style:italic;color:var(--ink-soft);font-size:13px;}
+  #suggest .none{cursor:default;color:var(--ink-soft);font-style:italic;}
+  #suggest .none:hover{background:transparent;}
+  #filmCard{margin-top:12px;padding:11px 12px;border:1px solid var(--rule);background:var(--parchment);display:none;}
+  #filmCard .ft{font-family:'Cormorant SC',serif;font-weight:600;font-size:18px;line-height:1.2;margin:0 0 4px;}
+  #filmCard .fr{font-size:14px;margin-bottom:6px;}
+  #filmCard .fr em{color:var(--ink-soft);}
+  #filmCard .fr .miss{color:var(--ink-soft);font-style:italic;}
+  #filmCard .fs{font-size:12.5px;color:var(--ink-soft);margin-bottom:8px;}
+  #filmCard ul{list-style:none;margin:0;padding:0;}
+  #filmCard li{padding:5px 0;border-top:1px dotted var(--rule);font-size:13px;line-height:1.35;cursor:pointer;}
+  #filmCard li:hover{background:var(--riedizione-soft);}
+  #filmCard li b{font-weight:600;}
+  #filmCard .meta{display:block;color:var(--ink-soft);font-size:12px;}
+  #filmCard .note{font-size:12px;color:var(--ink-soft);font-style:italic;margin-top:8px;}
+  #filmCard button.reset{margin-top:8px;font:12px 'IBM Plex Mono',monospace;border:1px solid var(--ink);background:transparent;
+    padding:5px 9px;cursor:pointer;color:var(--ink);}
+  body.film-mode .slider-row, body.film-mode .years-readout, body.film-mode .ticks{opacity:.35;pointer-events:none;}
+
 
   /* time control */
   .years-readout{
@@ -187,6 +218,16 @@
   <main>
     <div id="map"></div>
     <aside id="sidebar">
+
+      <div class="section">
+        <h2>Cerca un film</h2>
+        <div class="search-wrap">
+          <input type="text" id="filmSearch" placeholder="Titolo italiano o romeno…" autocomplete="off" spellcheck="false" aria-label="Cerca un film per titolo">
+          <button id="searchClear" type="button" aria-label="Cancella ricerca">&times;</button>
+        </div>
+        <ul id="suggest" role="listbox"></ul>
+        <div id="filmCard"></div>
+      </div>
 
       <div class="section">
         <h2>Periodo</h2>
@@ -346,10 +387,12 @@ function drawDataLabels(active){
 function updateZoomClass(){ map.getContainer().classList.toggle('zoom-far', map.getZoom() < 7.25); }
 map.on('zoomend', updateZoomClass); updateZoomClass();
 
+let selectedFilm = null;   // film_id selezionato dalla ricerca (null = nessuno)
 function cityAgg(fromY, toY){
   const byCity = {};
   SCREENINGS.forEach(s => {
-    if(s.anno < fromY || s.anno > toY) return;
+    if(selectedFilm !== null){ if(s.film_id !== selectedFilm) return; }   // con un film selezionato il filtro temporale è sospeso
+    else if(s.anno < fromY || s.anno > toY) return;
     if(!byCity[s.citta]) byCity[s.citta] = {citta:s.citta, lat:s.lat, lon:s.lon, prima:0, riedizione:0, rows:[]};
     const c = byCity[s.citta];
     if(s.prima_uscita) c.prima++; else c.riedizione++;
@@ -419,6 +462,7 @@ function render(){
   const activeMap = {}; cities.forEach(c => { activeMap[c.citta] = c; });
   drawDataLabels(activeMap);
 
+  if(renderFitPending){ renderFitPending = false; fitToCities(cities); }
   statsList.innerHTML = cities.map(c =>
     `<li><span>${c.citta}</span><span class="n">${c.prima + c.riedizione}</span></li>`
   ).join('') || '<li><span>nessun dato nel periodo</span></li>';
@@ -467,6 +511,100 @@ document.getElementById('playBtn').addEventListener('click', () => {
     demo.innerHTML += `<div class="item"><div class="dot" style="width:${r*1.1}px;height:${r*1.1}px;"></div><div class="lab">${n}</div></div>`;
   });
 })();
+
+
+// ================= RICERCA FILM =================
+let renderFitPending = false;
+function fitToCities(cities){
+  if(!cities.length) return;
+  if(cities.length === 1){ map.setView([cities[0].lat, cities[0].lon], 8, {animate:true}); return; }
+  map.fitBounds(L.latLngBounds(cities.map(c => [c.lat, c.lon])), {padding:[70,70], maxZoom:8, animate:true});
+}
+const norm = s => (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const FILMS = (function(){
+  const m = {};
+  SCREENINGS.forEach(s => {
+    const f = m[s.film_id] || (m[s.film_id] = {id:s.film_id, it:s.titolo, ro:'', n:0});
+    if(!f.ro && s.titolo_rum) f.ro = s.titolo_rum;
+    f.n++;
+  });
+  return Object.values(m).map(f => { f.key = norm(f.it + ' ' + f.ro); f.keyIt = norm(f.it); return f; })
+                         .sort((a,b) => a.it.localeCompare(b.it, 'it'));
+})();
+
+const searchEl = document.getElementById('filmSearch');
+const clearBtn = document.getElementById('searchClear');
+const suggestEl = document.getElementById('suggest');
+const cardEl = document.getElementById('filmCard');
+let suggestItems = [], actIdx = -1;
+
+function matches(q){
+  const toks = norm(q).split(' ').filter(Boolean);
+  if(!toks.length) return [];
+  return FILMS.filter(f => toks.every(t => f.key.includes(t)))
+              .sort((a,b) => (b.keyIt.startsWith(toks[0]) - a.keyIt.startsWith(toks[0])) || a.it.localeCompare(b.it,'it'));
+}
+function showSuggest(){
+  const q = searchEl.value;
+  clearBtn.style.display = q ? 'block' : 'none';
+  if(!norm(q)){ suggestEl.style.display='none'; suggestItems=[]; return; }
+  suggestItems = matches(q); actIdx = -1;
+  suggestEl.innerHTML = suggestItems.length
+    ? suggestItems.slice(0,30).map((f,i) => `<li role="option" data-i="${i}">${esc(f.it)}${f.ro ? `<span class="ro">${esc(f.ro)}</span>` : ''}</li>`).join('')
+    : '<li class="none">Nessun film trovato con questo titolo</li>';
+  suggestEl.style.display = 'block';
+}
+function hiliteSuggest(){
+  [...suggestEl.querySelectorAll('li')].forEach((li,i) => li.classList.toggle('act', i === actIdx));
+  const a = suggestEl.querySelector('li.act'); if(a) a.scrollIntoView({block:'nearest'});
+}
+function selectFilm(f){
+  if(playing) document.getElementById('playBtn').click();
+  selectedFilm = f.id;
+  document.body.classList.add('film-mode');
+  searchEl.value = f.it; clearBtn.style.display = 'block';
+  suggestEl.style.display = 'none';
+  const rows = SCREENINGS.filter(s => s.film_id === f.id).sort((a,b) => a.data.localeCompare(b.data));
+  const cities = new Set(rows.map(r => r.citta));
+  cardEl.innerHTML = `
+    <div class="ft">${esc(f.it)}</div>
+    <div class="fr">${f.ro ? `<em>Titolo romeno:</em> ${esc(f.ro)}` : `<span class="miss">Traduzione romena non identificata</span>`}</div>
+    <div class="fs">${rows.length} proiezion${rows.length===1?'e':'i'} in ${cities.size} citt&agrave;</div>
+    <ul>${rows.map(r => `<li data-city="${esc(r.citta)}"><b>${esc(r.citta)}</b> &middot; ${esc(r.data)}
+        <span class="meta">${esc(r.cinema)} &middot; ${r.prima_uscita ? 'prima uscita in citt&agrave;' : 'riproposizione'}</span></li>`).join('')}</ul>
+    <div class="note">Durante la ricerca il filtro temporale &egrave; sospeso: la mappa mostra tutte le proiezioni del film.</div>
+    <button type="button" class="reset" id="resetFilm">&times; torna alla mappa completa</button>`;
+  cardEl.style.display = 'block';
+  document.getElementById('resetFilm').onclick = clearFilm;
+  map.closePopup();
+  renderFitPending = true; render();
+}
+function clearFilm(){
+  selectedFilm = null;
+  document.body.classList.remove('film-mode');
+  searchEl.value = ''; clearBtn.style.display = 'none';
+  suggestEl.style.display = 'none'; cardEl.style.display = 'none'; cardEl.innerHTML = '';
+  map.closePopup(); map.fitBounds(HOME, {animate:true});
+  render();
+}
+searchEl.addEventListener('input', showSuggest);
+searchEl.addEventListener('focus', () => { if(searchEl.value && selectedFilm === null) showSuggest(); });
+searchEl.addEventListener('keydown', e => {
+  if(e.key === 'ArrowDown'){ e.preventDefault(); if(suggestItems.length){ actIdx = Math.min(actIdx+1, Math.min(suggestItems.length,30)-1); hiliteSuggest(); } }
+  else if(e.key === 'ArrowUp'){ e.preventDefault(); actIdx = Math.max(actIdx-1, 0); hiliteSuggest(); }
+  else if(e.key === 'Enter'){ e.preventDefault(); const f = suggestItems[actIdx >= 0 ? actIdx : 0]; if(f && suggestEl.style.display !== 'none') selectFilm(f); }
+  else if(e.key === 'Escape'){ suggestEl.style.display = 'none'; }
+});
+suggestEl.addEventListener('mousedown', e => { const li = e.target.closest('li[data-i]'); if(li){ e.preventDefault(); selectFilm(suggestItems[+li.dataset.i]); } });
+clearBtn.addEventListener('click', () => { clearFilm(); searchEl.focus(); });
+document.addEventListener('click', e => { if(!e.target.closest('.search-wrap, #suggest')) suggestEl.style.display = 'none'; });
+// clic su una riga della scheda: apre il popup della città sulla mappa
+cardEl.addEventListener('click', e => {
+  const li = e.target.closest('li[data-city]'); if(!li) return;
+  markersLayer.eachLayer(m => { const ll = m.getLatLng(); const c = SCREENINGS.find(s => s.citta === li.dataset.city);
+    if(c && Math.abs(ll.lat-c.lat)<1e-6 && Math.abs(ll.lng-c.lon)<1e-6){ map.setView(ll, Math.max(map.getZoom(),7)); m.openPopup(); } });
+});
 
 render();
 </script>
