@@ -78,6 +78,11 @@
     padding-bottom:6px;
   }
   .section{margin-bottom:26px;}
+  .branch-note{margin-top:.7em;}
+  .lbl-branch .t{color:#8c2428 !important;font-weight:700 !important;}
+  .branch-tag{display:block;font:italic 400 10.5px 'Cormorant Garamond',serif;color:#8c2428;margin-top:-1px;}
+  .swatch-ring{width:14px;height:14px;border-radius:50%;border:3px solid #9b2d30;flex:none;background:transparent;}
+  .popup-branch{margin:4px 0 6px;padding:3px 6px;border-left:3px solid #9b2d30;background:#f3e0dc;font-size:12px;color:#5c1a1d;}
   /* ricerca film */
   .search-wrap{position:relative;}
   #filmSearch{width:100%;padding:9px 32px 9px 11px;border:1px solid var(--rule);background:var(--parchment);
@@ -244,7 +249,7 @@
 
       <div class="section">
         <h2>Descrizione</h2>
-        <div class="note" id="borderNote">La presente mappatura è stata ricostruita a partire dai documenti di archivio italiani appartenenti alla Unione Cinematografica Italiana (MNC, Fondo UCI, Ufficio Vendite, Pratiche, UCI0212, n. 6616-6627) sui quali è stato costruito un dataset di ricerca di 237 proiezioni, poi localizzate su 14 città rumene. Avvalendosi della traduzione rumena dei titoli dei film italiani, sono stati ricercati tramite l'archivio digitale Arcanum Newspapers, dotato di tecnologia OCR, che ha permesso l'individuazione geografica. I confini storici della Romania sono fedeli ai cambiamenti avvenuti tra il 1918 e il 1919, che sancirono l'annessione dei territori della Bessarabia, la Bucovina e la Transilvania e Banato, decretando la nascita della Grande Romania.</div>
+        <div class="note" id="borderNote">La presente mappatura è stata ricostruita a partire dai documenti di archivio italiani appartenenti alla Unione Cinematografica Italiana (MNC, Fondo UCI, Ufficio Vendite, Pratiche, UCI0212, n. 6616-6627) sui quali è stato costruito un dataset di ricerca di 237 proiezioni, poi localizzate su 14 città rumene. Avvalendosi della traduzione rumena dei titoli dei film italiani, sono stati ricercati tramite l'archivio digitale Arcanum Newspapers, dotato di tecnologia OCR, che ha permesso l'individuazione geografica. I confini storici della Romania sono fedeli ai cambiamenti avvenuti tra il 1918 e il 1919, che sancirono l'annessione dei territori della Bessarabia, la Bucovina e la Transilvania e Banato, decretando la nascita della Grande Romania.<br><br>Le città di Iași, Galați e Lugoj sono state messe in evidenza in quanto sedi delle succursali impiantate dalla SARPIC all&rsquo;indomani della fusione con la Cito Cinema e la Magic, secondo le sedute societarie di maggio e luglio 1921 (&laquo;Monitorul Oficial&raquo;, n. 86, p. 4320; &laquo;Monitorul Oficial&raquo;, n. 75, p. 2833).</div>
       </div>
 
       <div class="section">
@@ -252,6 +257,7 @@
         <div class="legend-row"><span class="swatch prima"></span> prima proiezione in quella città</div>
         <div class="legend-row"><span class="swatch riedizione"></span> riproposizione successiva</div>
         <div class="legend-row"><span class="swatch-line"></span> confine della Romania, 1919&ndash;1926</div>
+        <div class="legend-row"><span class="swatch-ring"></span> sede di succursale SARPIC (1921)</div>
         <div class="legend-row"><span class="swatch-line" style="border-top:2px dotted #6b5a40"></span> confini degli Stati confinanti (ricostruzione) e capitali &#9670;</div>
         <div class="note">Ogni cerchio è un piccolo diagramma: le due porzioni mostrano quante proiezioni, nel periodo selezionato, sono prime uscite locali e quante riedizioni.</div>
         <div class="size-demo" id="sizeDemo"></div>
@@ -298,6 +304,7 @@ map.createPane('seaPane'); map.getPane('seaPane').style.zIndex = 420; map.getPan
 map.createPane('neighPane'); map.getPane('neighPane').style.zIndex = 430; map.getPane('neighPane').style.pointerEvents = 'none';
 map.createPane('riversPane');  map.getPane('riversPane').style.zIndex = 440;  map.getPane('riversPane').style.pointerEvents = 'none';
 map.createPane('confinePane'); map.getPane('confinePane').style.zIndex = 450; map.getPane('confinePane').style.pointerEvents = 'none';
+map.createPane('branchPane'); map.getPane('branchPane').style.zIndex = 590; map.getPane('branchPane').style.pointerEvents = 'none';
 map.createPane('labelsPane');  map.getPane('labelsPane').style.zIndex = 650;  map.getPane('labelsPane').style.pointerEvents = 'none';
 
 let markersLayer = L.layerGroup().addTo(map);
@@ -355,7 +362,7 @@ RIVER_LABELS.forEach(r => addLabel(r.ll[0], r.ll[1], '<span class="t">' + r.t + 
 // Altre città (contesto geografico)
 const CONTEXT_CITIES = [
   ['Timișoara', 45.749, 21.209, 1], ['Oradea', 47.047, 21.919, 1], ['Craiova', 44.330, 23.795, 1],
-  ['Galați', 45.435, 28.008, 1],    ['Chișinău', 47.011, 28.864, 1], ['Cernăuți', 48.292, 25.936, 1],
+  ['Chișinău', 47.011, 28.864, 1], ['Cernăuți', 48.292, 25.936, 1],
   ['Arad', 46.187, 21.312, 0],      ['Satu Mare', 47.793, 22.885, 0], ['Baia Mare', 47.657, 23.585, 0],
   ['Târgu Mureș', 46.539, 24.558, 0], ['Turnu Severin', 44.627, 22.656, 0], ['Ploiești', 44.937, 26.023, 0],
   ['Tulcea', 45.179, 28.806, 0],    ['Cetatea Albă', 46.193, 30.341, 0]
@@ -367,18 +374,45 @@ CONTEXT_CITIES.forEach(c => addLabel(c[1], c[2],
 const MAJOR_DATA = new Set(['București','Iași','Cluj','Constanța','Brașov','Sibiu','Brăila']);
 const DATA_CITIES = {};
 SCREENINGS.forEach(s => { DATA_CITIES[s.citta] = [s.lat, s.lon]; });
+// Succursali SARPIC (Monitorul Oficial, n. 86, p. 4320; n. 75, p. 2833)
+const BRANCH = new Set(['Iași', 'Galați', 'Lugoj']);
+DATA_CITIES['Lugoj'] = [45.6880, 21.9030];   // senza proiezioni nel dataset
+DATA_CITIES['Galați'] = [45.4353, 28.0080];  // senza proiezioni nel dataset
+MAJOR_DATA.add('Lugoj'); MAJOR_DATA.add('Galați');
 const dataLabelsLayer = L.layerGroup().addTo(map);
+const branchLayer = L.layerGroup().addTo(map);
+function ringIcon(r){
+  const d = 2*r + 10;
+  return L.divIcon({className:'', iconSize:[d,d], iconAnchor:[d/2,d/2],
+    html:`<svg width="${d}" height="${d}"><circle cx="${d/2}" cy="${d/2}" r="${r+3}" fill="none" stroke="#fff" stroke-width="6" opacity=".85"/><circle cx="${d/2}" cy="${d/2}" r="${r+3}" fill="none" stroke="#9b2d30" stroke-width="3.2"/></svg>`});
+}
+function drawBranches(active){
+  branchLayer.clearLayers();
+  BRANCH.forEach(name => {
+    const ll = DATA_CITIES[name]; if(!ll) return;
+    const a = active[name];
+    const r = a ? radiusFor(a.prima + a.riedizione) + 4 : 11;
+    const mk = L.marker(ll, {icon: ringIcon(r), pane:'branchPane', interactive: !a, keyboard:false});
+    if(!a){
+      const hasData = SCREENINGS.some(s => s.citta === name);
+      mk.bindPopup('<div class="popup-title">' + name + '</div><div class="popup-branch">Sede di succursale della SARPIC (1921)</div>' +
+        '<div class="popup-sub">' + (hasData ? 'Nessuna proiezione nel periodo selezionato.' : 'Nessuna proiezione documentata nel dataset.') + '</div>', {maxWidth:280});
+    }
+    mk.addTo(branchLayer);
+  });
+}
 function drawDataLabels(active){
   dataLabelsLayer.clearLayers();
   Object.keys(DATA_CITIES).forEach(name => {
     const ll = DATA_CITIES[name];
-    const cls = MAJOR_DATA.has(name) ? 'lbl-major' : 'lbl-minor';
+    const cls = (MAJOR_DATA.has(name) ? 'lbl-major' : 'lbl-minor') + (BRANCH.has(name) ? ' lbl-branch' : '');
     let html, off = 0;
     if (active[name]) {
       const r = radiusFor(active[name].prima + active[name].riedizione);
-      html = '<span class="t" style="top:' + (r + 3) + 'px">' + name + '</span>';
+      html = '<span class="t" style="top:' + (r + 3) + 'px">' + name + (BRANCH.has(name) ? '<span class="branch-tag">succursale SARPIC</span>' : '') + '</span>';
     } else {
-      html = '<i class="dot"></i><span class="t" style="top:5px">' + name + '</span>';
+      const side = (name === 'Galați') ? 'left:15px;top:-9px;transform:none;text-align:left;' : 'top:5px';
+      html = '<i class="dot"></i><span class="t" style="' + side + '">' + name + (BRANCH.has(name) ? '<span class="branch-tag">succursale SARPIC</span>' : '') + '</span>';
     }
     L.marker(ll, {icon: L.divIcon({className:'lbl ' + cls, html: html, iconSize:[0,0], iconAnchor:[0,0]}),
                   pane:'labelsPane', interactive:false, keyboard:false}).addTo(dataLabelsLayer);
@@ -435,6 +469,7 @@ function popupHTML(city){
     </tr>`).join('');
   return `
     <div class="popup-title">${city.citta}</div>
+    ${BRANCH.has(city.citta) ? '<div class="popup-branch">Sede di succursale della SARPIC (1921)</div>' : ''}
     <div class="popup-sub">${city.prima + city.riedizione} proiezioni &middot; ${city.prima} prime uscite &middot; ${city.riedizione} riproposizioni</div>
     <div class="popup-scroll">
       <table class="pop-table">${body}</table>
@@ -461,6 +496,7 @@ function render(){
 
   const activeMap = {}; cities.forEach(c => { activeMap[c.citta] = c; });
   drawDataLabels(activeMap);
+  drawBranches(activeMap);
 
   if(renderFitPending){ renderFitPending = false; fitToCities(cities); }
   statsList.innerHTML = cities.map(c =>
